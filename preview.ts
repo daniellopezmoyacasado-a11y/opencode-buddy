@@ -1,33 +1,42 @@
-import { frame, animals, type Animal, type Mood } from "./src/animation"
+import { frame, spriteRows, frogStyleNames, type FrogStyle, type Mood } from "./src/animation"
 
 const args = process.argv.slice(2)
 const play = args.includes("--play")
 const positional = args.filter((arg) => arg !== "--play")
-const requestedAnimal = positional[0] as Animal | undefined
+const requestedStyle = positional[0] as FrogStyle | undefined
 const requestedMood = positional[1] as Mood | undefined
-const animalNames = Object.keys(animals) as Animal[]
-const moods: Mood[] = ["idle", "thinking", "victory"]
-const ansi = { reset: "\u001b[0m", brown: "\u001b[38;5;179m", cyan: "\u001b[38;5;81m", red: "\u001b[38;5;203m" }
+const moods: Mood[] = ["idle", "thinking", "coding", "victory"]
+const green = "\u001b[38;5;114m"
+const eyes = "\u001b[38;5;230m"
+const feet = "\u001b[38;5;71m"
+const reset = "\u001b[0m"
 
-function show(animal: Animal, mood: Mood) {
-  const color = animal === "dolphin" ? ansi.cyan : animal === "shark" ? ansi.red : ansi.brown
-  console.log(`\n${animal} / ${mood}\n${color}${frame(animal, mood, 0)}${ansi.reset}`)
+function coloredFrame(style: FrogStyle, mood: Mood, tick = 0) {
+  const art = spriteRows(frame(style, mood, tick)).map((row) => row.map((segment) => `${segment.part === "eyes" ? eyes : segment.part === "feet" ? feet : green}${segment.text}`).join("")).join("\n")
+  return art + (mood === "coding" ? `\n${tick % 2 ? "▁▃▁ [A] ▁▃▁" : "▁▃▁ [S] ▁▃▁"}` : "") + reset
+}
+
+function show(style: FrogStyle, mood: Mood) {
+  console.log(`\n${style} frog / ${mood}\n${coloredFrame(style, mood)}`)
 }
 
 if (play) {
-  const animal = requestedAnimal && animalNames.includes(requestedAnimal) ? requestedAnimal : "capybara"
+  const style = requestedStyle && frogStyleNames.includes(requestedStyle) ? requestedStyle : "tree"
   let tick = 0
   const paint = () => {
     const mood = moods[Math.floor(tick / 4) % moods.length]
-    const color = animal === "dolphin" ? ansi.cyan : animal === "shark" ? ansi.red : ansi.brown
-    process.stdout.write(`\u001b[2J\u001b[HOpenBuddy preview — ${animal} / ${mood}\n${color}${frame(animal, mood, tick)}${ansi.reset}\n\nPress Ctrl+C to exit.`)
+    process.stdout.write(`\u001b[2J\u001b[HOpenBuddy frog sampler — ${style} / ${mood}\n${coloredFrame(style, mood, tick)}\n\nPress Ctrl+C to exit.`)
     tick++
   }
   paint()
   setInterval(paint, 450)
-} else if (requestedAnimal && requestedMood && animalNames.includes(requestedAnimal) && moods.includes(requestedMood)) {
-  show(requestedAnimal, requestedMood)
+} else if (requestedStyle && requestedMood && frogStyleNames.includes(requestedStyle) && moods.includes(requestedMood)) {
+  show(requestedStyle, requestedMood)
 } else {
-  for (const animal of animalNames) for (const mood of moods) show(animal, mood)
-  console.log("\nUsage: bun run preview.ts [capybara|dolphin|shark] [idle|thinking|victory]")
+  for (const style of frogStyleNames) {
+    console.log(`\n=== ${style.toUpperCase()} FROG ===`)
+    for (const mood of moods) show(style, mood)
+  }
+  console.log("\nUsage: bun run preview.ts [round|tree|pond] [idle|thinking|victory]")
+  console.log("       bun run preview.ts --play [round|tree|pond]")
 }

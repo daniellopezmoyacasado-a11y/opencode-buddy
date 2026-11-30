@@ -1,16 +1,10 @@
-import type { RGBA, TuiPluginModule } from "@opencode-ai/plugin/tui"
+import { Plugin } from "@opencode/plugin/tui"
 import { createSignal } from "solid-js"
-import { frame, type Animal, type Mood } from "./animation"
+import { frame, spriteRows, type Mood } from "./animation"
 
-const validAnimals: readonly Animal[] = ["capybara", "dolphin", "shark"]
-
-const openBuddy: TuiPluginModule = {
+export default Plugin.define({
   id: "openbuddy",
-  async tui(api, options) {
-    const optionAnimal = options?.animal
-    const animal: Animal = validAnimals.includes(optionAnimal as Animal)
-      ? (optionAnimal as Animal)
-      : "capybara"
+  setup(context) {
     const [mood, setMood] = createSignal<Mood>("idle")
     const [tick, setTick] = createSignal(0)
     let victoryTimer: ReturnType<typeof setTimeout> | undefined
@@ -19,59 +13,54 @@ const openBuddy: TuiPluginModule = {
       victoryTimer = undefined
     }
 
-    const stopEvents = [
-      api.event.on("session.next.step.started", () => {
+    const stops = [
+      context.data.on("session.execution.started", () => {
         clearVictoryTimer()
         setMood("thinking")
       }),
-      api.event.on("session.next.step.ended", () => {
+      context.data.on("session.tool.called", () => setMood("coding")),
+      context.data.on("session.tool.success", () => setMood("thinking")),
+      context.data.on("session.execution.succeeded", () => {
         setMood("victory")
         victoryTimer = setTimeout(() => {
           victoryTimer = undefined
           setMood("idle")
         }, 1800)
       }),
-      api.event.on("session.idle", () => {
+      context.data.on("session.execution.failed", () => {
+        clearVictoryTimer()
+        setMood("thinking")
+      }),
+      context.data.on("session.idle", () => {
         if (!victoryTimer) setMood("idle")
       }),
     ]
-    const stopSlot = api.slots.register({
-      slots: {
-        sidebar_footer: () => (
-          <BuddyView
-            animal={animal}
-            mood={mood}
-            tick={tick}
-            color={() => api.theme.current.primary}
-            muted={() => api.theme.current.textMuted}
-          />
-        ),
-      },
-    })
 
+    const stopSlot = context.ui.slot({
+      append: "sidebar.footer",
+      render: () => <BuddyView mood={mood} tick={tick} />,
+    })
     const interval = setInterval(() => setTick((value) => value + 1), 900)
-    api.lifecycle.onDispose(() => {
+
+    return () => {
       clearInterval(interval)
       clearVictoryTimer()
-      stopEvents.forEach((stop) => stop())
+      stops.forEach((stop) => stop())
       stopSlot()
-    })
+    }
   },
-}
+})
 
-function BuddyView(props: {
-  animal: Animal
-  mood: () => Mood
-  tick: () => number
-  color: () => RGBA
-  muted: () => RGBA
-}) {
+function BuddyView(props: { mood: () => Mood; tick: () => number }) {
+  const sprite = () => frame("tree", props.mood(), props.tick())
+  const color = (part: "body" | "eyes" | "feet") => part === "eyes" ? "#fff1bd" : part === "feet" ? "#5d9f3f" : "#88c85a"
   return (
     <box flexDirection="column" paddingLeft={1} paddingTop={1}>
-      <text fg={props.color()}>{frame(props.animal, props.mood(), props.tick())}</text>
-      <text fg={props.muted()}>OpenBuddy · {props.mood()}</text>
+      {spriteRows(sprite()).map((row) => (
+        <box flexDirection="row">{row.map((segment) => <text fg={color(segment.part)}>{segment.text}</text>)}</box>
+      ))}
+      {props.mood() === "coding" && <text fg="#9a9a9a">{props.tick() % 2 ? "▁▃▁ [A] ▁▃▁" : "▁▃▁ [S] ▁▃▁"}</text>}
+      <text fg="#9a9a9a">OpenBuddy frog · {props.mood()}</text>
     </box>
   )
 }
-
-export default openBuddy
