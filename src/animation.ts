@@ -61,6 +61,11 @@ export const frogFrames: Record<Mood, readonly string[]> = {
 }
 
 export function frame(mood: Mood, tick = 0): string {
+  if (mood === "thinking") {
+    const reading = frogFrames.reading[Math.abs(tick) % frogFrames.reading.length].split("\n")
+    reading[0] += " ??"
+    return reading.join("\n")
+  }
   const frames = frogFrames[mood]
   const step = Math.abs(tick)
   const index = mood === "idle" && frames.length > 1

@@ -297,7 +297,7 @@ export default Plugin.define({
 
 function BuddyView(props: { mood: () => Mood; tick: () => number }) {
   const sprite = () => frame(props.mood(), props.tick())
-  const usingProp = () => props.mood() === "coding" || props.mood() === "reading"
+  const usingProp = () => props.mood() === "coding" || props.mood() === "reading" || props.mood() === "thinking"
   const color = (part: "body" | "eyes" | "feet") => part === "eyes" ? "#fff1bd" : part === "feet" ? "#5d9f3f" : "#88c85a"
   return (
     <box flexDirection="column" paddingLeft={1} paddingTop={props.mood() === "sleeping" ? 2 : 1}>
@@ -305,7 +305,7 @@ function BuddyView(props: { mood: () => Mood; tick: () => number }) {
         <box flexDirection="row" paddingLeft={usingProp() ? 2 : 0}>{row.map((segment) => <text fg={color(segment.part)}>{segment.text}</text>)}</box>
       ))}
       {usingProp() && (
-        <box flexDirection="column" paddingLeft={props.mood() === "reading" ? 2 : 1}>
+        <box flexDirection="column" paddingLeft={props.mood() === "coding" ? 1 : 2}>
           {(props.mood() === "coding" ? keyboardFrame(props.tick()) : bookFrame(props.tick())).split("\n").map((line) => <text fg="#9a9a9a">{line}</text>)}
         </box>
       )}
