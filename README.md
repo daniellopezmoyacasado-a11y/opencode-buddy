@@ -1,6 +1,6 @@
 # OpenBuddy
 
-OpenBuddy is a small, original pixel-style terminal companion for OpenCode. This visual prototype focuses on frogs, with three temporary silhouettes to compare before choosing a final design. It renders in the session sidebar footer and reacts to thinking and completed assistant steps.
+OpenBuddy is a small, original pixel-style terminal companion for OpenCode. It uses one symmetric tree frog in the session sidebar and animates the frog in response to session and tool activity. A compact dashboard adds local CPU/RAM, active executions, and persistent frog progression.
 
 ## Compatibility
 
@@ -12,30 +12,31 @@ Requires Bun, already present in the inspected environment:
 
 ```sh
 bun run preview.ts
-bun run preview.ts round victory
-bun run preview.ts --play tree
+bun run preview.ts victory
+bun run preview.ts --play
+bun run preview.ts --play sleeping
+bun run preview.ts --play reading
 ```
 
-The default preview prints all three frog silhouettes in all three prototype moods. The styles are `round`, `tree`, and `pond`. Pass `--play` for a looping terminal animation (Ctrl+C exits). No OpenCode process is needed.
+The default preview prints the tree frog in every state. Pass a mood name to preview one still frame, or `--play` to loop through every state. Add a mood after `--play` to loop that animation by itself, such as sleeping or idle. Press Ctrl+C to exit. No OpenCode process is needed.
 
 ## Project-local installation
 
 Copy this project directory to `.opencode/plugins/openbuddy` in the project where you want the pet. OpenCode discovers plugins in that project directory, so this does not require changing your global OpenCode configuration. Keep the directory name `openbuddy`; the package exports its TUI entry point through `./tui`.
 
-To select a frog silhouette when registering OpenBuddy as a CLI-only plugin, the current CLI docs support an options object in `cli.json`:
+To register OpenBuddy as a CLI-only plugin, the current CLI docs support an entry in `cli.json`:
 
 ```json
 {
   "plugins": [
     {
-      "package": "/absolute/path/to/openbuddy",
-      "options": { "frogStyle": "tree" }
+      "package": "/absolute/path/to/openbuddy"
     }
   ]
 }
 ```
 
-`cli.json` is a global CLI settings file; edit it only if you want OpenBuddy active across projects. The default style is `tree`, a symmetric nine-column, four-line frog based on `example.txt`, with a green body and cream eyes. This repository does not edit the installed OpenCode files or any global configuration. The current docs describe plugin loading and CLI options in [CLI plugins](https://opencode.ai/docs/cli/plugins/).
+`cli.json` is a global CLI settings file; edit it only if you want OpenBuddy active across projects. The tree frog has a green body and cream eyes. This repository does not edit the installed OpenCode files or any global configuration. The current docs describe plugin loading in [CLI plugins](https://opencode.ai/docs/cli/plugins/).
 
 ## Uninstall
 
@@ -43,4 +44,15 @@ If you registered OpenBuddy in `cli.json`, remove that entry and restart OpenCod
 
 ## Prototype scope
 
-Included now: three frog silhouette prototypes with idle, thinking, and victory frames; real `session.next.step.started`, `session.next.step.ended`, and `session.idle` events; a sidebar footer contribution; explicit cleanup of timers and event subscriptions; and a standalone preview. Tool-specific poses, permission, error, sleep, and random personality animations are intentionally left for later iterations. See [Agents.md](/home/admin/projects/opencode-buddy/Agents.md) for the project scope and review checkpoints.
+Included now: the tree frog with idle personality, sleeping, thinking, coding, reading, command-running, waiting, permission, error, and victory dance states. Idle expressions change every 500 ms. After a run, the frog waits briefly, returns to idle after 3 seconds, and falls asleep after 60 seconds. The TUI maps states to OpenCode session, shell, tool, and permission events; the standalone preview can show or loop through every state. Timers and event subscriptions are cleaned up when the plugin stops.
+
+## Dashboard and frog progression
+
+The sidebar dashboard samples CPU and RAM on the machine running the OpenCode TUI, counts currently active session executions, and shows the frog's level, XP, daily completed tasks, bug fixes, and token hunger. Metrics refresh every two seconds. OpenCode token usage is counted from completed and failed model steps, including input, output, reasoning, and cache tokens.
+
+Use the slash commands when work is complete:
+
+- `/buddy-done` logs one task and awards 25 XP.
+- `/buddy-bugfix` logs a completed task and a fixed bug, awarding 75 XP total (25 task XP plus a 50 XP bug-fix bonus).
+
+OpenBuddy does not guess whether a task or bug fix is complete from tool activity. Progress is stored using the OpenCode TUI plugin's durable storage. Daily counters roll over at local midnight. The token hunger target starts near 5,000 tokens, rises by about 250 tokens per day, varies by a stable random-looking 90–110% each day, and caps at 30,000. It is a progress meter, with no penalty for missing the target and no reward for exceeding it. Levels are Novice, Intermediate, Advanced, Expert, Master, and Legendary. See [Agents.md](/home/admin/projects/opencode-buddy/Agents.md) for the project scope and review checkpoints.
