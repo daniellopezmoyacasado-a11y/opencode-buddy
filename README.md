@@ -1,5 +1,9 @@
 # OpenBuddy
 
+<p align="center">
+  <img src="assets/openbuddy-victory.gif" alt="OpenBuddy frog doing a little victory dance" width="840" />
+</p>
+
 OpenBuddy is a small, original pixel-style terminal companion for OpenCode. It uses one symmetric tree frog in the session sidebar and animates the frog in response to session and tool activity. A compact dashboard adds local CPU/RAM, active executions, and persistent frog progression.
 
 ## Compatibility
@@ -16,9 +20,22 @@ bun run preview.ts victory
 bun run preview.ts --play
 bun run preview.ts --play sleeping
 bun run preview.ts --play reading
+bun run preview.ts --agent plan
 ```
 
-The default preview prints the tree frog in every state. Pass a mood name to preview one still frame, or `--play` to loop through every state. Add a mood after `--play` to loop that animation by itself, such as sleeping or idle. Press Ctrl+C to exit. No OpenCode process is needed.
+The default preview prints the tree frog in every state. Pass a mood name to preview one still frame, or `--play` to loop through every state. Add a mood after `--play` to loop that animation by itself, such as sleeping or idle. Pass `--agent <id>` (or set `OPENBUDDY_AGENT`) to preview that agent's deterministic project palette; the preview uses the current directory. The body and darker legs are colored from the directory and agent, while the cream eyes and pale accents stay fixed. Press Ctrl+C to exit. No OpenCode process is needed.
+
+## Project color
+
+By default, OpenBuddy derives a stable body color from the active project directory and agent. To lock a project's color, create `.opencode/openbuddy.json`:
+
+```json
+{
+  "color": "default"
+}
+```
+
+Use `"default"` for the original green frog, or set `"color"` to a hex color such as `"#b56ef0"` (3- or 6-digit hex is supported). The legs automatically use a darker shade; the cream eyes and pale accents remain unchanged. Restart OpenCode after changing this file.
 
 ## Project-local installation
 

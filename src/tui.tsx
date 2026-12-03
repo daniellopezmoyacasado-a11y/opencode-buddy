@@ -1,7 +1,8 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal } from "solid-js"
 import { cpus, freemem, totalmem } from "node:os"
-import { bookFrame, frame, keyboardFrame, spriteRows, type Mood } from "./animation"
+import { bookFrame, FROG_ACCENT_COLOR, frame, frogPalette, keyboardFrame, spriteColor, spriteRows, SPRITE_WIDTH, type FrogPalette, type Mood } from "./animation"
+import { projectColorPreference } from "./project-color"
 
 type BuddyProgress = {
   version: 1
@@ -80,9 +81,12 @@ function cpuSnapshot() {
 export default Plugin.define({
   id: "openbuddy",
   setup(context) {
+    const defaultDirectory = (context.location ?? context.data.location.default()).directory
+    const [agentSelections, setAgentSelections] = createSignal<Record<string, string>>({})
     const [progress, updateProgress] = context.storage.store("openbuddy.progress.v1", { initial: createProgress() })
     const [mood, setMood] = createSignal<Mood>("idle")
     const [tick, setTick] = createSignal(0)
+    const [codingTick, setCodingTick] = createSignal(0)
     const [cpu, setCpu] = createSignal<number | undefined>()
     const [ram, setRam] = createSignal({ used: totalmem() - freemem(), total: totalmem() })
     const [activeAgents, setActiveAgents] = createSignal(0)
@@ -193,6 +197,9 @@ export default Plugin.define({
     }
 
     const stops = [
+      context.data.on("session.agent.selected", (event) => {
+        setAgentSelections((current) => ({ ...current, [event.data.sessionID]: event.data.agent }))
+      }),
       context.data.on("session.execution.started", (event) => {
         updateActive(event.data.sessionID, true)
         wake()
@@ -254,7 +261,15 @@ export default Plugin.define({
     })
     const stopSlot = context.ui.slot({
       append: "sidebar.footer",
-      render: () => <BuddyView mood={mood} tick={tick} />,
+      render: ({ sessionID }) => {
+        const palette = () => {
+          const session = context.data.session.get(sessionID)
+          const directory = session?.location.directory ?? defaultDirectory
+          const agent = agentSelections()[sessionID] ?? session?.agent ?? "default"
+          return frogPalette(directory, agent, projectColorPreference(directory))
+        }
+        return <BuddyView mood={mood} tick={tick} codingTick={codingTick} palette={palette} />
+      },
     })
     context.keymap.layer(() => ({
       mode: "global",
@@ -269,8 +284,14 @@ export default Plugin.define({
           context.ui.toast.show({ message: "Bug captured and fixed · +75 XP", variant: "success" })
         } },
       ],
+      bindings: ["openbuddy.task.done", "openbuddy.bugfix.done"],
     }))
-    const interval = setInterval(() => setTick((value) => value + 1), 250)
+    const interval = setInterval(() => {
+      setTick((value) => value + 1)
+    }, 250)
+    const codingInterval = setInterval(() => {
+      if (mood() === "coding") setCodingTick((value) => value + 1)
+    }, 150)
     const metricsInterval = setInterval(() => {
       const current = cpuSnapshot()
       const totalDelta = current.total - previousCPU.total
@@ -283,6 +304,7 @@ export default Plugin.define({
 
     return () => {
       clearInterval(interval)
+      clearInterval(codingInterval)
       clearInterval(metricsInterval)
       clearMoodTimer()
       clearQueuedMood()
@@ -295,21 +317,29 @@ export default Plugin.define({
   },
 })
 
-function BuddyView(props: { mood: () => Mood; tick: () => number }) {
-  const sprite = () => frame(props.mood(), props.tick())
-  const usingProp = () => props.mood() === "coding" || props.mood() === "reading" || props.mood() === "thinking"
-  const color = (part: "body" | "eyes" | "feet") => part === "eyes" ? "#fff1bd" : part === "feet" ? "#5d9f3f" : "#88c85a"
+function BuddyView(props: { mood: () => Mood; tick: () => number; codingTick: () => number; palette: () => FrogPalette }) {
+  const animationTick = () => props.mood() === "coding" ? props.codingTick() : props.tick()
+  const sprite = () => frame(props.mood(), animationTick())
+  const centerLine = (line: string) => {
+    const left = Math.max(0, Math.floor((SPRITE_WIDTH - Array.from(line).length) / 2))
+    return `${" ".repeat(left)}${line}`.padEnd(SPRITE_WIDTH, " ")
+  }
+  const propLines = () => {
+    const mood = props.mood()
+    if (mood === "coding") return keyboardFrame(animationTick()).split("\n").map(centerLine)
+    if (mood === "reading" || mood === "thinking") return bookFrame(animationTick()).split("\n").map(centerLine)
+    return []
+  }
+  const color = (part: "body" | "eyes" | "feet") => spriteColor(part, props.palette())
   return (
-    <box flexDirection="column" paddingLeft={1} paddingTop={props.mood() === "sleeping" ? 2 : 1}>
+    <box flexDirection="column" paddingLeft={1} paddingTop={1}>
       {spriteRows(sprite()).map((row) => (
-        <box flexDirection="row" paddingLeft={usingProp() ? 2 : 0}>{row.map((segment) => <text fg={color(segment.part)}>{segment.text}</text>)}</box>
+        <box flexDirection="row">{row.map((segment) => <text fg={color(segment.part)}>{segment.text}</text>)}</box>
       ))}
-      {usingProp() && (
-        <box flexDirection="column" paddingLeft={props.mood() === "coding" ? 1 : 2}>
-          {(props.mood() === "coding" ? keyboardFrame(props.tick()) : bookFrame(props.tick())).split("\n").map((line) => <text fg="#9a9a9a">{line}</text>)}
-        </box>
-      )}
-      <text fg="#9a9a9a">OpenBuddy frog · {props.mood()}</text>
+      <box flexDirection="column">
+        {Array.from({ length: 4 }, (_, index) => <text fg={FROG_ACCENT_COLOR}>{propLines()[index] ?? " "}</text>)}
+      </box>
+      <text fg={FROG_ACCENT_COLOR}>OpenBuddy frog · {props.mood()}</text>
     </box>
   )
 }
